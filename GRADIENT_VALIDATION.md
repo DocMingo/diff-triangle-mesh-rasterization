@@ -160,28 +160,49 @@ path.
 ### 2.5 High resolution
 
 Single triangle, degree-0 SH or precomputed colours, sigma=1, mixed or RGB loss,
-stable reference mask. Three CUDA runs per row; `repeat_var` is the maximum
-absolute difference between the first run and the other runs.
+stable reference mask (`alpha in (0.25, 0.85)`, not outside,
+`edge_margin > 2`). Three CUDA runs per row; the float64 reference is
+deterministic.
 
-| Mode | Resolution | Loss | n | max_abs | vector rel | cosine | sig-rel proxy | repeat_var |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| precomp | 640x480 | RGB | 6496 | 9.799e-3 | 1.035e-5 | 0.999999999968 | 2.349e-3 | 4.001e-2 |
-| precomp | 640x480 | mixed | 6496 | 5.968e-3 | 3.616e-6 | 0.999999999994 | 6.315e-4 | 8.339e-3 |
-| SH | 640x480 | RGB | 6496 | 1.406e-2 | 6.808e-6 | 0.999999999977 | 1.835e-4 | 2.350e-2 |
-| SH | 640x480 | mixed | 6496 | 6.332e-2 | 2.542e-5 | 0.999999999730 | 1.917e-3 | 1.082e-1 |
-| precomp | 1024x768 | RGB | 17198 | 4.203e-2 | 1.263e-5 | 0.999999999932 | 1.773e-2 | 5.460e-2 |
-| precomp | 1024x768 | mixed | 17198 | 1.670e-1 | 5.068e-5 | 0.999999998754 | 3.058e-3 | 1.508e-1 |
-| SH | 1024x768 | RGB | 17198 | 1.488e-2 | 3.403e-6 | 0.999999999994 | 9.424e-5 | 4.013e-2 |
-| SH | 1024x768 | mixed | 17198 | 8.844e-1 | 1.471e-4 | 0.999999989752 | 7.550e-3 | 1.163 |
+Metric definitions:
+
+- `max_abs = max_i |g_cuda,i - g_ref,i|`.
+- `global_rel_L2 = ||g_cuda - g_ref||_2 / ||g_ref||_2`.
+- `elem_rel_unfloored = max_i |g_cuda,i - g_ref,i| / |g_ref,i|` over nonzero
+  reference components. This is diagnostic and is dominated by nearly zero
+  components.
+- `sig_rel = max_i |g_cuda,i - g_ref,i| / max(|g_ref,i|, floor)` with
+  `floor = 1e-3 * max_i |g_ref,i|`. This is the retained proxy for the
+  historical significant-relative gate; the historical formula itself is not
+  vendored.
+- `cosine` is the gradient cosine.
+- `repeat_var` is the maximum absolute difference between the first CUDA run
+  and the other runs.
+
+| Mode | Resolution | Loss | n | max_abs | global_rel_L2 | elem_rel_unfloored | sig_rel | cosine | repeat_var | row sig_rel<=1e-3 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| precomp | 640x480 | RGB | 6496 | 1.595e-2 | 1.615e-5 | 1.246e-3 | 1.246e-3 | 0.999999999871 | 3.412e-2 | FAIL |
+| precomp | 640x480 | mixed | 6496 | 5.895e-3 | 3.902e-6 | 2.586e-4 | 2.586e-4 | 0.999999999994 | 7.080e-3 | PASS |
+| SH | 640x480 | RGB | 6496 | 1.183e-2 | 5.744e-6 | 1.543e-4 | 1.543e-4 | 0.999999999984 | 1.241e-2 | PASS |
+| SH | 640x480 | mixed | 6496 | 1.093e-1 | 5.220e-5 | 3.311e-3 | 3.311e-3 | 0.999999998684 | 4.502e-2 | FAIL |
+| precomp | 1024x768 | RGB | 17198 | 2.289e-2 | 8.278e-6 | 3.035e-2 | 9.655e-3 | 0.999999999974 | 3.662e-2 | FAIL |
+| precomp | 1024x768 | mixed | 17198 | 1.759e-1 | 4.438e-5 | 1.068e-3 | 1.068e-3 | 0.999999999016 | 1.718e-1 | FAIL |
+| SH | 1024x768 | RGB | 17198 | 1.590e-2 | 3.187e-6 | 7.726e-5 | 7.726e-5 | 0.999999999995 | 3.418e-2 | PASS |
+| SH | 1024x768 | mixed | 17198 | 1.049e0 | 1.493e-4 | 4.815e-3 | 4.815e-3 | 0.999999991605 | 7.314e-1 | FAIL |
 
 The historical `significant relative error <= 1e-3` gate remains **FAIL**:
-several rows exceed `1e-3` under the per-element significant-relative proxy,
-and the FP32 run-to-run variation is of the same order as the error. The vector
-relative errors (1e-5 to 1e-4) and cosines remain high. FP32 atomic
-accumulation is a leading candidate for the variation but has not been proven
-to be the only source. The precomputed-colour path does not show a qualitatively
-worse degradation than the SH path; both are dominated by the same numerical
-accumulation behaviour.
+five of the eight rows exceed `1e-3` under `sig_rel`. The task-level gate is
+FAIL because failing rows exist; the per-row PASS labels only describe that
+row's proxy and do not relax the gate. The global L2 error spans
+`3.2e-6..1.5e-4` and the cosine remains high. The unfloored element-wise
+relative error spans `7.7e-5..3.0e-2`, dominated by nearly zero reference
+components; the significant-element proxy spans `7.7e-5..9.7e-3`. The
+run-to-run variation spans `7.1e-3..7.3e-1`, so these are representative runs,
+not bitwise-stable values. No
+statistical definition or threshold was changed to manufacture a pass. FP32
+atomic accumulation is a leading candidate for the error and variation but has
+not been proven to be the only source. The precomputed-colour path does not
+show a qualitatively worse degradation than the SH path.
 
 ## 3. What is not claimed
 

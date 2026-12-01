@@ -2,12 +2,17 @@
 
 1. **High-resolution numerical gate is not met.** The historical
    `significant relative error <= 1e-3` criterion still fails at 640x480 and
-   1024x768. The original formula is not part of the vendored tests; the
-   current run reports `max_abs`, vector relative error, cosine and a
-   significant-relative proxy (floor `1e-3 * max(|g_ref|)`). Several rows
-   exceed `1e-3` under that proxy, and the run-to-run variation is of the same
-   order as the error. FP32 atomic accumulation is a leading candidate but has
-   not been proven to be the only source.
+   1024x768. The original formula is not part of the vendored tests. The
+   current run distinguishes:
+   `max_abs`; global relative L2 (about `3e-6..1.5e-4`); unfloored
+   element-wise relative (about `8e-5..3e-2`, dominated by nearly zero
+   reference components); and a significant-element relative proxy
+   `sig_rel = max |diff| / max(|ref|, 1e-3 * max|ref|)`. Five of eight
+   high-resolution rows exceed `1e-3` under `sig_rel` (up to `9.7e-3`); the
+   task-level gate is FAIL. The run-to-run variation is `7e-3..7.3e-1`, so the
+   values are representative rather than bitwise-stable. FP32 atomic accumulation is a
+   leading candidate for the error and variation but has not been proven to be
+   the only source.
 2. **FP32 atomic accumulation is non-deterministic.** Shared-vertex gradients
    are summed with atomics, so repeated runs differ. `test_shared_vertex.py`
    repeats the comparison five times and reports the range; it does not claim
