@@ -4,7 +4,8 @@
 Channel 6 of the auxiliary output stores the contributor id (the triangle index
 used for the median-depth sample).  Pixels with no contributor must contain -1
 after the initialisation fix; covered pixels must contain a valid triangle id.
-Channel 6 is not a differentiable distortion value.
+Channel 6 stores a contributor id; this test checks its initialisation and does
+not treat it as a differentiable output.
 
 Run from the repository root after building the extension:
 

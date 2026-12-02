@@ -36,11 +36,10 @@
 5. **Depth is linear camera-space z.** The depth forward and backward use
    `vertex_depth = p_view.z`. This branch does not implement a
    perspective-correct depth parameterisation.
-6. **Channel 6 is a contributor id, not a distortion.** The official 7-channel
-   rasterizer writes the median-depth contributor index in channel 6. This
-   branch initialises it to `-1` for pixels with no contributor; it does not
-   implement a distortion loss. The AMS 8-channel variant is a separate
-   implementation and is not included.
+6. **Channel 6 is an auxiliary contributor id.** It stores the median-depth
+   contributor index. This branch only initialises it to `-1` for pixels with
+   no contributor; it does not add an output channel, and the upstream
+   7-channel output layout is unchanged.
 7. **Shared-topology coverage is finite.** The vendored test covers a shared
    edge, a four-triangle fan and a 3x3 grid in SH and precomputed-colour modes,
    including face-order/vertex-index permutations and five repeats. It does not

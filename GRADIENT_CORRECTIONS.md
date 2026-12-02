@@ -13,8 +13,7 @@ data (section 10).
 
 Upstream issue #1 already reports the missing NDC-to-pixel scale. This branch
 addresses that issue and the other independent backward errors found during the
-same review. Channel 6 of the auxiliary output is a contributor id, not a
-differentiable distortion value.
+same review. Channel 6 of the auxiliary output is a contributor id.
 
 ---
 
@@ -175,8 +174,7 @@ per-2D-coverage normal/offset path (which produces `dL_dnormals` and
 contributor could return undefined data in auxiliary channel 6.
 
 **Fix:** initialise to `-1`. This is an output-initialisation fix, not a
-gradient change. Channel 6 remains a contributor id; the official 7-channel
-rasterizer does not implement a distortion loss there.
+gradient change. Channel 6 remains a contributor id.
 
 ## 10. Per-vertex depth was not computed for precomputed colours
 
@@ -211,8 +209,7 @@ depth output and makes the backward depth path meaningful in both modes.
 
 ## Scope and non-goals
 
-- Only the upstream 7-channel implementation is targeted. An 8-channel variant
-  with a distortion loss is a separate implementation and is not included.
+- Only the upstream 7-channel implementation is targeted.
 - No private research code is included.
 - The depth fix targets the current linear camera-space z, not
   perspective-correct depth.
